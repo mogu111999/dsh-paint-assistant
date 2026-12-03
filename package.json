@@ -1,0 +1,45 @@
+{
+    "name":  "dsh-paint-assistant",
+    "version":  "0.1.17",
+    "private":  false,
+    "type":  "module",
+    "description":  "绘画助手：漏色检查、线稿断口检查、画布截屏检查、久坐提醒",
+    "keywords":  [
+                     "dsh-plugin",
+                     "painting",
+                     "lineart",
+                     "checker",
+                     "painter"
+                 ],
+    "license":  "MIT",
+    "repository":  {
+                       "type":  "git",
+                       "url":  "git+https://gitee.com/moguxun/dsh-paint-assistant.git"
+                   },
+    "exports":  {
+                    ".":  "./index.js",
+                    "./locale/*.json":  "./locale/*.json",
+                    "./icon":  "./cover.png"
+                },
+    "files":  [
+                  "安装说明.md",
+                  "index.js",
+                  "cordis.patch.yml",
+                  "locale",
+                  "docs",
+                  "scripts",
+                  "assets",
+                  "icon.svg",
+                  "README.md",
+                  "LICENSE",
+                  "cover.png"
+              ],
+    "engines":  {
+                    "node":  "\u003e=20"
+                },
+    "dsh":  {
+                "bundle":  {
+                               "patch":  "./cordis.patch.yml"
+                           }
+            }
+}

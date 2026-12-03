@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Paint assistant",
+    "description": "Finds unfilled gaps and broken line art in exported paintings, and reminds you to take a break after long drawing sessions. Runs offline on files you provide.",
+    "detail": "docs/DETAIL.md"
+  }
+}
