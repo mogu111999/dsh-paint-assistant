@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """
 rest_reminder.py · 画画久了挡你一下
 
@@ -210,12 +210,21 @@ def _placement(root, w, h, soft):
 def show_image_window(image_path, scale, minutes, on_done, soft=False,
                       title_text=None, note_text=None, tap_text="我起来了",
                       layout="tanchuang", bg="#000000", font_file=None,
-                      font_family=None, dark_text="#1a1a1a", light_text="#f2f4ff"):
+                      font_family=None, dark_text="#1a1a1a", light_text="#f2f4ff",
+                      transparent=False):
     """整窗就是一张画；蓝条写时长、空白处写提醒、她画的那块框就是「我起来了」的按钮。"""
     root = tk.Tk()
     root.overrideredirect(True)          # 没有标题栏，整窗就是那张画
     root.attributes("-topmost", True)
-    root.configure(bg=bg)
+    if transparent:
+        bg = "#010203"                   # 透明区统一填这个色，再把它设成窗口透明色
+        root.configure(bg=bg)
+        try:
+            root.wm_attributes("-transparentcolor", bg)
+        except tk.TclError:
+            pass
+    else:
+        root.configure(bg=bg)
 
     img = tk.PhotoImage(file=image_path)
     if scale and scale > 1:
@@ -331,6 +340,7 @@ def main():
     ap.add_argument("--apps", default=",".join(DEFAULT_APPS))
     ap.add_argument("--soft", action="store_true")
     ap.add_argument("--idle-reset", type=int, default=5, help="离开画画软件超过这么多分钟就重新计时")
+    ap.add_argument("--accumulate", action="store_true", help="累计模式：切走只暂停，不清零")
     ap.add_argument("--once", action="store_true", help="只提醒一次就退出")
     ap.add_argument("--now", action="store_true", help="立刻弹一次试看窗，点掉就退出（不用等时长）")
     ap.add_argument("--image", default=None,
@@ -343,6 +353,8 @@ def main():
                     help="字体文件（.ttf/.otf），只在本进程里临时加载")
     ap.add_argument("--font-family", help="直接用系统里已装的字体族名")
     ap.add_argument("--bg", default="#000000", help="图的透明处填什么颜色")
+    ap.add_argument("--transparent", action="store_true",
+                    help="透明区做成真透明（Windows 专用，配合透明背景的 PNG）")
     ap.add_argument("--stop", action="store_true", help="停掉正在跑的提醒，然后退出")
     ap.add_argument("--status", action="store_true", help="看看现在有没有在跑，然后退出")
     args = ap.parse_args()
@@ -382,7 +394,7 @@ def main():
             show_image_window(image_path, args.image_scale, args.minutes, lambda: None,
                               soft=args.soft, title_text=args.title_text,
                               note_text=args.note_text, tap_text=args.tap_text,
-                              bg=args.bg, font_file=args.font_file,
+                              bg=args.bg, font_file=args.font_file, transparent=args.transparent,
                               font_family=args.font_family)
         else:
             show_break_window(args.minutes, lambda: None, soft=args.soft)
@@ -391,25 +403,35 @@ def main():
         pop()
         return 0
 
+    # [local patch 2026-12-05] 改成按「实际在画画的时间」累计，切走只是暂停
+    painted = 0.0
+    last_tick = time.time()
     while True:
         name = foreground_process_name()
         is_painting = any(a in name for a in apps)
         now = time.time()
+        delta = now - last_tick
+        last_tick = now
 
         if is_painting:
             away_since = None
-            if started is None:
-                started = now
-            elif now - started >= limit:
+            painted += delta
+            if painted >= limit:
                 pop()
-                started = now
+                painted = 0.0
+                painted_at = now
                 if args.once:
                     return
         else:
             if away_since is None:
                 away_since = now
-            elif started is not None and now - away_since >= idle_limit:
-                started = None
+            elif args.accumulate:
+                # 累计模式：离开超过 idle_limit 才清零，否则只暂停
+                if now - away_since >= idle_limit:
+                    painted = 0.0
+            else:
+                # 旧行为：一离开就清零
+                painted = 0.0
 
         time.sleep(5)
 
