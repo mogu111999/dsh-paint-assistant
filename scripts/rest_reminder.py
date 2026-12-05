@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """
 rest_reminder.py · 画画久了挡你一下
 
@@ -341,6 +341,10 @@ def main():
     ap.add_argument("--soft", action="store_true")
     ap.add_argument("--idle-reset", type=int, default=5, help="离开画画软件超过这么多分钟就重新计时")
     ap.add_argument("--accumulate", action="store_true", help="累计模式：切走只暂停，不清零")
+    ap.add_argument("--tier", action="append", default=[], metavar="MIN:TEXT",
+                    help="按累计分钟数换文案，格式 分钟:标题|提醒|按钮，可重复，取不超过当前分钟数里最大的那条")
+    ap.add_argument("--first-text", default=None, metavar="TEXT",
+                    help="只给第一次弹窗用的文案，格式 标题|提醒|按钮")
     ap.add_argument("--once", action="store_true", help="只提醒一次就退出")
     ap.add_argument("--now", action="store_true", help="立刻弹一次试看窗，点掉就退出（不用等时长）")
     ap.add_argument("--image", default=None,
@@ -389,11 +393,42 @@ def main():
     if image_path:
         print(f"弹窗用图：{image_path}")
 
-    def pop():
+    def pop(tier_minutes=None, first=False):
+        cur = args.minutes if tier_minutes is None else int(tier_minutes)
+        # [local patch 2026-12-06] 支持按累计分钟数切换文案：--tier 分钟:标题|提醒|按钮
+        title, note, tap = args.title_text, args.note_text, args.tap_text
+        if first and args.first_text:
+            seg = args.first_text.split("|")
+            if len(seg) >= 1 and seg[0]:
+                title = seg[0]
+            if len(seg) >= 2 and seg[1]:
+                note = seg[1]
+            if len(seg) >= 3 and seg[2]:
+                tap = seg[2]
+        if args.tier:
+            best = None
+            for spec in args.tier:
+                parts = spec.split(":", 1)
+                if len(parts) != 2:
+                    continue
+                try:
+                    m = int(parts[0])
+                except ValueError:
+                    continue
+                if cur >= m and (best is None or m > best[0]):
+                    best = (m, parts[1])
+            if best:
+                seg = best[1].split("|")
+                if len(seg) >= 1 and seg[0]:
+                    title = seg[0]
+                if len(seg) >= 2 and seg[1]:
+                    note = seg[1]
+                if len(seg) >= 3 and seg[2]:
+                    tap = seg[2]
         if image_path:
-            show_image_window(image_path, args.image_scale, args.minutes, lambda: None,
-                              soft=args.soft, title_text=args.title_text,
-                              note_text=args.note_text, tap_text=args.tap_text,
+            show_image_window(image_path, args.image_scale, cur, lambda: None,
+                              soft=args.soft, title_text=title,
+                              note_text=note, tap_text=tap,
                               bg=args.bg, font_file=args.font_file, transparent=args.transparent,
                               font_family=args.font_family)
         else:
@@ -405,6 +440,8 @@ def main():
 
     # [local patch 2026-12-05] 改成按「实际在画画的时间」累计，切走只是暂停
     painted = 0.0
+    session_painted = 0.0
+    pop_count = 0
     last_tick = time.time()
     while True:
         name = foreground_process_name()
@@ -416,8 +453,10 @@ def main():
         if is_painting:
             away_since = None
             painted += delta
+            session_painted += delta
             if painted >= limit:
-                pop()
+                pop(session_painted // 60, first=(pop_count == 0))
+                pop_count += 1
                 painted = 0.0
                 painted_at = now
                 if args.once:
@@ -438,3 +477,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+

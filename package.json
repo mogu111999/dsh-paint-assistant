@@ -1,6 +1,6 @@
-{
+﻿{
     "name":  "dsh-paint-assistant",
-    "version":  "0.1.18",
+    "version": "0.1.19",
     "private":  false,
     "type":  "module",
     "description":  "绘画助手：漏色检查、线稿断口检查、画布截屏检查、久坐提醒",
